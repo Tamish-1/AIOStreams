@@ -1,6 +1,6 @@
 #!/bin/bash
-# package.sh <ios|tvos> <version> <build number> : out/aiostreams-<system>.ipa for sideloading tools to sign, and the
-# symbols of its crashes, from what prepare.mjs left in build/.
+# package.sh <ios|tvos> <version> <build number> : an unsigned out/aiostreams-<system>.ipa for a sideloading tool to
+# sign, and the symbols of its crashes, from what prepare.mjs left in build/.
 set -euo pipefail
 
 system=$1 version=$2 number=$3
@@ -15,13 +15,10 @@ app=$archive/Products/Applications/AIOStreams.app
 
 plist() { /usr/libexec/PlistBuddy -c "$2" "$1/Info.plist"; }
 
-sign() {
-  local entitlements=build/$2/App.entitlements
-  if [ -f "$entitlements" ]; then
-    codesign --force --sign - --timestamp=none --entitlements "$entitlements" "$1"
-  else
-    codesign --force --sign - --timestamp=none "$1"
-  fi
+# Leave every bundle unsigned. A sideloading tool must supply its own signature and profile.
+stripSignature() {
+  rm -rf "$1/_CodeSignature"
+  rm -f "$1/CodeResources" "$1/embedded.mobileprovision"
 }
 
 xcodegen generate --quiet
@@ -39,18 +36,18 @@ minimum=$(plist "$app" 'Print :MinimumOSVersion')
 for framework in "$app"/Frameworks/*.framework; do
   # FFmpeg's name a newer system than they are built for, and the app would only install there.
   plist "$framework" "Set :MinimumOSVersion $minimum"
-  sign "$framework" none
+  stripSignature "$framework"
 done
 for extension in "$app"/PlugIns/*.appex; do
-  [ -d "$extension" ] && sign "$extension" "AIOStreams-$(basename "$extension" .appex)"
+  [ -d "$extension" ] && stripSignature "$extension"
 done
-sign "$app" "$scheme"
-codesign --verify --deep --strict "$app"
+stripSignature "$app"
 
 mkdir -p out
+out_dir=$PWD/out
 rm -rf "build/Payload" "out/aiostreams-$system.ipa" "out/aiostreams-$system-symbols.zip"
 mkdir build/Payload
 cp -R "$app" build/Payload/
 (cd build && zip -qry "../out/aiostreams-$system.ipa" Payload)
-(cd "$archive" && zip -qry "$OLDPWD/out/aiostreams-$system-symbols.zip" dSYMs)
+(cd "$archive" && zip -qry "$out_dir/aiostreams-$system-symbols.zip" dSYMs)
 ls -lh out/aiostreams-"$system"*

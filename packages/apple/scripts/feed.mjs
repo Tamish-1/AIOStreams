@@ -1,7 +1,7 @@
 // feed.mjs <ios|tvos> <stable|nightly> <address> : out/<system>.json, the AltStore source that offers the app package.sh
 // made as a download from the address.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -18,13 +18,23 @@ const json = (plist) =>
     })
   );
 const info = json(readFileSync(join(app, 'Info.plist')));
-const signed = execFileSync('codesign', [
-  '-d',
-  '--entitlements',
-  '-',
-  '--xml',
-  app,
-]);
+// Unsigned archives have no signature to read. XcodeGen's entitlements file is the source for those;
+// signed archives can still be inspected directly.
+const entitlementFile = join(
+  root,
+  `build/AIOStreams-${system === 'tvos' ? 'tvOS' : 'iOS'}/App.entitlements`
+);
+let entitlementNames = [];
+if (existsSync(entitlementFile)) {
+  entitlementNames = Object.keys(json(readFileSync(entitlementFile)));
+} else {
+  try {
+    const signed = execFileSync('codesign', ['-d', '--entitlements', '-', '--xml', app]);
+    entitlementNames = Object.keys(json(signed));
+  } catch {
+    entitlementNames = [];
+  }
+}
 
 const icon =
   'https://raw.githubusercontent.com/Viren070/AIOStreams/main/packages/apple/Resources/iOS/Assets.xcassets/AppIcon.appiconset/icon.png';
@@ -50,7 +60,7 @@ const source = {
       category: 'entertainment',
       // AltStore refuses an app that asks for more than is listed here.
       appPermissions: {
-        entitlements: signed.length ? Object.keys(json(signed)) : [],
+        entitlements: entitlementNames,
         privacy: Object.fromEntries(
           Object.entries(info).filter(([key]) =>
             key.endsWith('UsageDescription')

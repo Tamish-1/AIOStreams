@@ -16,8 +16,14 @@ final class Reports: Channel {
     case "web-error":
       AppLog.write("page error: \(message.text("message") ?? "")")
     case "diagnostics":
+      var sections = [AppInfo.about]
+      #if os(tvOS)
+        // Wizaard includes its Top Shelf diagnosis in the page's problem report.
+        sections.append(TopShelf.report.joined(separator: "\n"))
+      #endif
       let logs = ["host.log", "renderer.log"].map { AppLog.tail($0, lines: Self.logLines) }
-      bridge.send(["type": "diagnostics", "text": ([AppInfo.about] + logs).joined(separator: "\n\n")])
+      sections += logs
+      bridge.send(["type": "diagnostics", "text": sections.joined(separator: "\n\n")])
     case "crash-report":
       bridge.send(Crashes.answer())
     case "crash-seen":

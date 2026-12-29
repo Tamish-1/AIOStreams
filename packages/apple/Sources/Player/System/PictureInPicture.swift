@@ -22,6 +22,12 @@ import AVKit
     follow()
   }
 
+  func start() {
+    if controller == nil { prepare() }
+    guard let controller, !controller.isPictureInPictureActive else { return }
+    controller.startPictureInPicture()
+  }
+
   func toggle() {
     guard let controller else { return tell(false) }
     if controller.isPictureInPictureActive { controller.stopPictureInPicture() } else { controller.startPictureInPicture() }

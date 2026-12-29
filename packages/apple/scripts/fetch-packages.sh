@@ -1,7 +1,12 @@
 #!/bin/bash
-# fetch-packages.sh : the Swift packages Package.resolved pins, without the history Xcode would fetch.
+# fetch-packages.sh [scheme] : the Swift packages Package.resolved pins, without the history Xcode would fetch.
 set -euo pipefail
 
+scheme=${1:-AIOStreams-iOS}
+case $scheme in
+  ios) scheme=AIOStreams-iOS ;;
+  tvos) scheme=AIOStreams-tvOS ;;
+esac
 cd "$(dirname "$0")/.."
 clones=$PWD/build/packages
 rm -rf "$clones"
@@ -17,5 +22,5 @@ export GIT_CONFIG_COUNT=$count
 
 xcodegen generate --quiet
 # Only the system's git reads the addresses replaced above.
-xcodebuild -resolvePackageDependencies -project AIOStreams.xcodeproj -scheme AIOStreams-iOS -derivedDataPath build/derived \
+xcodebuild -resolvePackageDependencies -project AIOStreams.xcodeproj -scheme "$scheme" -derivedDataPath build/derived \
   -onlyUsePackageVersionsFromResolvedFile -disablePackageRepositoryCache -scmProvider system

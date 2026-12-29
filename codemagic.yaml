@@ -1,0 +1,74 @@
+# Manual, unsigned Apple TV build. Add this file at the repository root in CodeMagic and start the workflow.
+# No ios_signing section is intentional: package.sh leaves the IPA for a sideloading tool to sign.
+workflows:
+  aiostreams-tvos-unsigned:
+    name: AIOStreams tvOS hybrid (unsigned)
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      xcode: latest
+      vars:
+        # APP_VERSION and BUILD_NUMBER may be supplied as CodeMagic environment variables.
+        # The defaults retain Viren's apple-v0.2.0 metadata until the hybrid release is chosen.
+        LEAVE_OUT: webgpu-player,wasm
+    scripts:
+      - name: Install Node 24, pnpm, Rust, XcodeGen and cargo-about
+        script: |
+          set -euo pipefail
+          cd "${CM_BUILD_DIR:-$PWD}"
+          case "$(uname -m)" in
+            x86_64) node_arch=x64 ;;
+            arm64|aarch64) node_arch=arm64 ;;
+            *) echo "Unsupported Mac architecture: $(uname -m)" >&2; exit 1 ;;
+          esac
+          # CodeMagic runners are macOS, not Linux; use the matching Darwin archive.
+          node_file=$(curl -fsSL https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt | grep -o "node-v24\.[0-9.]*-darwin-${node_arch}\.tar\.xz" | head -1)
+          test -n "$node_file"
+          curl -fsSL "https://nodejs.org/dist/latest-v24.x/$node_file" -o /tmp/node24.tar.xz
+          mkdir -p "$HOME/.local/node24"
+          tar -xJf /tmp/node24.tar.xz -C "$HOME/.local/node24" --strip-components=1
+          export PATH="$HOME/.local/node24/bin:$HOME/.cargo/bin:$PATH"
+          corepack enable --install-directory "$HOME/.local/node24/bin"
+          corepack pnpm --version
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup toolchain install nightly --profile minimal
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+          command -v jq >/dev/null 2>&1 || brew install jq
+          command -v cargo-about >/dev/null 2>&1 || cargo install cargo-about --version 0.9.3 --locked
+
+      - name: Install web workspace dependencies
+        script: |
+          set -euo pipefail
+          cd "${CM_BUILD_DIR:-$PWD}"
+          export PATH="$HOME/.local/node24/bin:$HOME/.cargo/bin:$PATH"
+          corepack pnpm install --frozen-lockfile --filter '@aiostreams/web...'
+
+      - name: Build the tvOS native library
+        script: |
+          set -euo pipefail
+          cd "${CM_BUILD_DIR:-$PWD}/packages/apple"
+          export PATH="$HOME/.local/node24/bin:$HOME/.cargo/bin:$PATH"
+          bash scripts/build-natives.sh aarch64-apple-tvos
+
+      - name: Build the patched web app and prepare the Xcode project
+        script: |
+          set -euo pipefail
+          cd "${CM_BUILD_DIR:-$PWD}/packages/apple"
+          export PATH="$HOME/.local/node24/bin:$HOME/.cargo/bin:$PATH"
+          node scripts/prepare.mjs --skip-natives
+          bash scripts/fetch-packages.sh AIOStreams-tvOS
+
+      - name: Archive the unsigned tvOS IPA
+        script: |
+          set -euo pipefail
+          cd "${CM_BUILD_DIR:-$PWD}/packages/apple"
+          export PATH="$HOME/.local/node24/bin:$HOME/.cargo/bin:$PATH"
+          app_version="${APP_VERSION:-$(cat version.txt)}"
+          build_number="${BUILD_NUMBER:-$(( ($(date -u +%s) - 1704067200) / 60 ))}"
+          bash scripts/package.sh tvos "$app_version" "$build_number"
+    artifacts:
+      - packages/apple/out/*.ipa
+      - packages/apple/out/*.zip

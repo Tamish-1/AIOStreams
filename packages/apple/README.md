@@ -50,7 +50,7 @@ Debug builds let Safari's Web Inspector reach the page.
 
 `scripts/package.sh <ios|tvos> <version> <build number>` archives what `prepare.mjs` built, writes the licences of
 everything in it into the app and leaves an IPA in `out/`. That needs [cargo-about](https://github.com/EmbarkStudios/cargo-about).
-The IPA is signed with no identity: a sideloading tool signs it for whoever installs it, and may change the bundle ID as
+The IPA is left unsigned: a sideloading tool signs it for whoever installs it, and may change the bundle ID as
 it does, so nothing may depend on the ID or on an entitlement a free Apple ID can't have. AirPods' Spatial Audio choice and their pause when
 one is taken out only work while the bundle ID is the one the signing profile names.
 

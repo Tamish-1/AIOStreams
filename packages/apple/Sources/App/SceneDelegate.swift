@@ -10,7 +10,12 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
   func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
     guard let scene = scene as? UIWindowScene else { return }
-    let window = UIWindow(windowScene: scene)
+    #if os(tvOS)
+      let window = AppWindow(windowScene: scene)
+      window.presses = page
+    #else
+      let window = UIWindow(windowScene: scene)
+    #endif
     window.overrideUserInterfaceStyle = .dark
     window.rootViewController = page
     window.makeKeyAndVisible()

@@ -30,15 +30,15 @@ export async function fetchRenderer(root) {
   const dir = join(root, 'renderer-libs');
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir);
-  // From a pipe, Windows' tar silently skips a zip's first entries.
   const file = join(dir, 'archive');
   writeFileSync(file, archive);
-  const { status, error } = spawnSync('tar', ['-xf', 'archive'], {
+  // renderer.pin names a ZIP; unzip is available on the macOS build machines.
+  const { status, error } = spawnSync('unzip', ['-q', 'archive'], {
     cwd: dir,
     stdio: 'inherit',
   });
   if (error) throw error;
-  if (status !== 0) throw new Error(`tar exited with ${status}`);
+  if (status !== 0) throw new Error(`unzip exited with ${status}`);
   rmSync(file);
   return dir;
 }

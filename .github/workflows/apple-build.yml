@@ -40,7 +40,14 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile --filter "@aiostreams/web..."
-      - run: pnpm -F @aiostreams/web build:standalone
+      - name: Build the hybrid web app
+        run: |
+          set -e
+          patch=packages/apple/patches/web/hybrid-tvos-search-top-shelf.patch
+          git apply --check "$patch"
+          git apply "$patch"
+          trap 'git apply -R "$patch"' EXIT
+          pnpm -F @aiostreams/web build:standalone
         env:
           LEAVE_OUT: webgpu-player,wasm
           APTABASE_APP_KEY: ${{ vars.APTABASE_APP_KEY }}
@@ -87,7 +94,7 @@ jobs:
         run: bash scripts/build-natives.sh "aarch64-apple-$SYSTEM"
       - run: brew install xcodegen
       - name: Fetch the Swift packages
-        run: bash scripts/fetch-packages.sh
+        run: bash scripts/fetch-packages.sh "$SYSTEM"
       - id: xcode
         run: echo "version=$(xcodebuild -version | xargs)" >>"$GITHUB_OUTPUT"
       - uses: actions/cache@v6

@@ -98,6 +98,8 @@ targets:
       - Resources/tvOS
     dependencies:
       - target: AIOStreams-TopShelf
+        embed: true
+      - sdk: TVServices.framework
     settings:
       TARGETED_DEVICE_FAMILY: '3'
       ASSETCATALOG_COMPILER_APPICON_NAME: App Icon & Top Shelf Image
@@ -106,6 +108,8 @@ targets:
     type: tv-app-extension
     platform: tvOS
     sources: [Sources/TopShelf]
+    dependencies:
+      - sdk: TVServices.framework
     settings:
       PRODUCT_NAME: TopShelf
       PRODUCT_BUNDLE_IDENTIFIER: io.github.viren070.aiostreams.topshelf

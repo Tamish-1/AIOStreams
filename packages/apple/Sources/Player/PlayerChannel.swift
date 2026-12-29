@@ -78,6 +78,7 @@ import UIKit
       player.playsInBackground = item?.playsInBackground ?? false
       pictureInPicture.startsOnLeaving = item?.startsPictureInPicture ?? false
     case "pip": pictureInPicture.toggle()
+  case "tvos-pip": pictureInPicture.start()
     default: return false
     }
     return true

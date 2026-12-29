@@ -4,8 +4,10 @@ import UIKit
 /// The page over the player, with what both apps do for it.
 class PageController: UIViewController, RendererViewListener {
   private let video = UIView()
-  private let page = RendererView()
+  let page = RendererView()
   private weak var failure: UIView?
+  /// Whether the renderer has been asked to start the current page.
+  private(set) var isStarted = false
   /// Without the person's own CSS.
   private(set) var isSafe = false
   private var held: Set<UIPress> = []
@@ -55,6 +57,7 @@ class PageController: UIViewController, RendererViewListener {
 
   func restart(isSafe: Bool = false, between: @escaping () -> Void = {}) {
     self.isSafe = isSafe
+    isStarted = false
     playback?.close()
     page.stop()
     // The renderer adds its views again with each start.
@@ -67,7 +70,8 @@ class PageController: UIViewController, RendererViewListener {
     }
   }
 
-  private func start() {
+  func start() {
+    guard !isStarted else { return }
     guard let web = Bundle.main.url(forResource: "web", withExtension: nil) else {
       return rendererDidFail("the web app is missing from the app")
     }
@@ -75,6 +79,7 @@ class PageController: UIViewController, RendererViewListener {
     #if DEBUG
       page.isInspectable = true
     #endif
+    isStarted = true
     page.startFolder(
       web.path,
       // `.invalid` never resolves, so nothing leaves for the page's own address.
@@ -92,6 +97,7 @@ class PageController: UIViewController, RendererViewListener {
   }
 
   func rendererDidFail(_ reason: String) {
+    isStarted = false
     AppLog.write("failed: \(reason)")
     let label = UILabel(frame: view.bounds.insetBy(dx: 32, dy: 32))
     label.autoresizingMask = [.flexibleWidth, .flexibleHeight]
